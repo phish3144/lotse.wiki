@@ -71,6 +71,14 @@ Das ist die größte echte Lücke. Die Vorarbeit ist getan – die Oberfläche s
 durch **eine** Schnittstelle, und der Kern ist WASM-tauglich gehalten ([[App-Schnittstelle]]).
 Was fehlt, ist die Brücke dazwischen.
 
+**Der Weg dorthin ist geplant:** `docs/WEB_CLIENT.md`, fünf Phasen mit Abschlusskriterien.
+Die tragende Entscheidung darin: der Browser braucht `store` nicht. Er hält versiegelte
+Umschläge und baut den Index im Speicher – kein zweites Schema, keine zweite SQL-Schicht.
+Ziel ist in einem Satz: auf jedem Gerät mit E-Mail und Master-Passwort anmelden und seine
+Vorhaben sehen. Entschieden ist auch die Adresse – `app.lotse.sanctora.eu` – und dass ein
+Konto sich **auch im Browser** anlegen lässt, mit demselben Abtippschritt für den
+Wiederherstellungscode wie bei `lotse init`.
+
 Für den Tresor ist der Fall schon vorgesehen: die Stufe `nur_desktop` ist im Browser
 konstruktionsbedingt nicht lesbar, weil der Desktop-Schlüssel nie dorthin kommt.
 
@@ -147,7 +155,7 @@ Wirkung. Zuerst muss Lotse für **eine** Person unverzichtbar sein.
 | Punkt | Stand |
 |---|---|
 | Symbol im Infobereich, globales Erfassen-Kürzel | Das Tauri-Feature `tray-icon` ist in `Cargo.toml` aktiviert, aber im Code nirgends benutzt – eine Abhängigkeit ohne Funktion. Bis dahin ist die [[Kommandozeile]] der schnellste Weg von außen. |
-| Konto im Dienst löschen | Nicht gebaut. Bis dahin: Datenordner löschen und beim Dienst alle Geräte widerrufen ([[Einstellungen]]). |
+| ~~Konto im Dienst löschen~~ | **Erledigt:** `POST /v1/account/delete`, als `lotse sync konto-loeschen` und unter Einstellungen → Abgleich. Verlangt das Master-Passwort, nicht nur die Sitzung; lässt die lokalen Daten unberührt ([[Einstellungen]], [[Sync-Protokoll]]). |
 | Selbst gehostete Git-Instanzen (GitHub Enterprise, eigenes GitLab) | Werden nicht erkannt. Der lokale Git-Log funktioniert dort ([[Gegenseite]]). |
 | Feldweises Mergen beim Abgleich | Auslöser: ein **zweiter** realer Datenverlust durch Last-Writer-Wins. Heute schreibt Lotse die unterlegene Fassung als Notiz ins Logbuch, damit nichts stumm verschwindet ([[Sync-Protokoll]]). |
 | Semantische Suche, Embeddings | Auslöser: die Volltextsuche findet **nachweislich** nicht mehr. |

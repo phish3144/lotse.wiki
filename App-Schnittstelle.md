@@ -281,10 +281,12 @@ Siehe [[Assistenten (MCP)|Assistenten-MCP]].
 |---|---|---|
 | `sync_status` | – | Ausstehende Änderungen, Stand lokal und entfernt. |
 | `sync_register` | `url`, `email`, `code` | Bestehendes Konto anmelden. Braucht den Wiederherstellungscode. |
+| `sync_standard_dienst` | – | Der eingebaute Dienst. Die Oberfläche belegt damit das Adressfeld vor, statt es leer anzubieten – sichtbar, weil man wissen soll, wohin die Umschläge gehen, änderbar, weil Selbsthosten möglich bleibt. |
 | `sync_login` | `url`, `email`, `passwort`, `geraet` | Neues Gerät – ersetzt die Einrichtung. |
 | `sync_jetzt` | – | Pushen, dann pullen. |
 | `sync_geraete` | – | |
 | `sync_geraet_widerrufen` | `id` | Das eigene lässt sich nicht widerrufen – dafür gibt es Sperren. |
+| `sync_konto_loeschen` | – | Löscht das Konto beim Dienst, unwiderruflich, und vergisst danach die Verbindung. Die **lokale** Datenbank bleibt – dafür ist `zuruecksetzen` da. Antwortet mit Zahlen statt »erledigt«. |
 
 Siehe [[Abgleich]] und [[Sync-Protokoll]].
 

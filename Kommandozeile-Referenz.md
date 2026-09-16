@@ -178,6 +178,70 @@ Tresor-Inhalte sind **nie** enthalten – weder Werte noch Titel. Siehe [[Tresor
 
 ## Vorhaben
 
+### `lotse deuten [EINGABE]…`
+
+Der Weg, auf dem ein Vorhaben entsteht. Das Argument nimmt **alles**; die Einordnung macht
+Lotse (derselbe Kern wie in der App, siehe [[App-Schnittstelle]]):
+
+| Eingabe | Was daraus wird |
+|---|---|
+| `/home/ich/Gartenhaus` | Der Ordner, mit allem darin |
+| `https://github.com/ich/lotse` | Das Repo als Gegenseite – samt Beschreibung, Themen und Projektseite ([[Gegenseite]]) |
+| `~/Downloads/angebot.pdf` | Die Datei als Referenz |
+| `Dachboden entrümpeln` | Ein Vorhaben mit diesem Namen |
+
+Ein Pfad mit Anker (`/`, `~/`, `./`), den es nicht gibt, ist ein Fehler und kein Titel.
+Ohne Anker bleibt `Haus/Garten` ein Titel.
+
+Dann zeigt Lotse den **Befund** – Titel, Kurs, Vorlage und was es gefunden hat, durchnummeriert –
+und fragt **einmal**. Antworten:
+
+| Antwort | Wirkung |
+|---|---|
+| Enter oder `j` | Alles übernehmen |
+| `n` | Abbrechen, nichts anlegen |
+| Nummern, etwa `2,4` | Diese Funde weglassen – das Gegenstück zum Häkchen in der App |
+
+| Option | Standard | Bedeutung |
+|---|---|---|
+| `--trocken` | aus | Nur den Befund zeigen. |
+| `--ja` | aus | Nicht fragen, alles übernehmen. Für Skripte. |
+| `--ohne <N,…>` | – | Fundnummern weglassen, ohne zu fragen. Lässt sich mit `--ja` verbinden. |
+| `--titel <T>` | Vorschlag | Titel überstimmen. |
+| `--kurs <K>` | Vorschlag | Kurs überstimmen. |
+| `--vorlage <V>` | Vorschlag | Vorlage überstimmen, Werte wie bei `lotse projekt neu`. |
+| `--an <PROJEKT>` | – | An ein bestehendes Vorhaben anhängen statt ein neues anzulegen. |
+
+Ohne Terminal und ohne `--ja` wird **nichts** angelegt – in einer Pipeline soll nichts
+entstehen, was niemand bestätigt hat.
+
+```
+$ lotse deuten ~/Code/gartenhaus
+Befund für /home/ich/Code/gartenhaus
+
+  Titel    gartenhaus
+  Kurs     Fundament bis Oktober.
+  Vorlage  Software
+
+   1  Gegenseite   GitHub  https://github.com/ich/gartenhaus.git
+   2  Unterprojekt statik (Software, cargo.toml)
+   3  Dokument     README.md
+   4  Projektseite https://ich.github.io/gartenhaus/
+
+  2 Ordner angesehen
+
+Anlegen? [Enter = ja, n = nein, Nummern zum Weglassen] 3
+Angelegt: gartenhaus (Software)  01M2K9CJECDMY408300JQZD02T
+  3 Referenz(en), 1 Unterprojekt(e)
+  · statik (Software)
+```
+
+Gehört der Ordner schon zu einem Vorhaben, entsteht kein zweites: dann wird **angehängt**,
+und zwar nur, was noch nicht dranhängt. Ein zweiter Aufruf nach Wochen findet also genau
+die Unterprojekte und Dokumente, die seitdem dazugekommen sind.
+
+Der Weg zurück ist `lotse projekt loeschen` – das gibt den Ordner auch wieder frei.
+
 ### `lotse projekt neu <TITEL>`
 
 | Option | Standard | Bedeutung |
@@ -416,18 +480,30 @@ als Referenz vom Typ `url` anlegen (endet auf .ics oder beginnt mit webcal://).
 
 Vollständig in **[[Abgleich]]**, Protokoll in **[[Sync-Protokoll]]**.
 
-### `lotse sync register --url <URL> --email <ADRESSE>`
+### `lotse sync register --email <ADRESSE>`
 
 Meldet ein **bestehendes** lokales Konto beim Dienst an. Fragt den
 Wiederherstellungscode ab, weil daraus der Wiederherstellungsweg gewrappt wird.
 
-### `lotse sync login --url <URL> --email <ADRESSE>`
+| Option | Standard |
+|---|---|
+| `--url <URL>` | `https://lotse-sync.sanctora.eu` – der eingebaute Dienst. Nur nötig, wer selbst hostet. |
 
-Meldet ein **neues Gerät** an einem bestehenden Konto an und holt alles herunter.
+### `lotse sync login --email <ADRESSE>`
+
+Meldet ein **neues Gerät** an einem bestehenden Konto an und holt alles herunter. Mehr
+braucht es nicht: E-Mail und Master-Passwort, den Dienst kennt Lotse.
 
 | Option | Standard |
 |---|---|
+| `--url <URL>` | Der eingebaute Dienst, wie oben. |
 | `--geraet <NAME>` | Name des Rechners laut System |
+
+```
+$ lotse sync login --email du@example.org
+Master-Passwort: ********
+Angemeldet als du@example.org. 412 Datensätze heruntergeladen.
+```
 
 ### `lotse sync jetzt`
 
@@ -451,6 +527,37 @@ Alle Geräte des Kontos mit Name, Plattform und letztem Abgleich.
 
 Widerruft ein Gerät; seine Sitzungen verfallen sofort. Für ein verlorenes Notebook.
 Die Daten auf dem Gerät bleiben verschlüsselt liegen – Widerruf ist kein Fernlöschen.
+
+### `lotse sync konto-loeschen`
+
+Löscht das Konto beim Dienst: alle Umschläge, alle Anhänge, alle Geräte, alle Sitzungen.
+**Unwiderruflich.** Die E-Mail-Adresse ist danach wieder frei.
+
+Zeigt vorher, wie viel beim Dienst liegt, und verlangt das getippte Wort `LÖSCHEN` – wie
+`lotse zuruecksetzen`. Eine Zusage zu etwas Unwiderruflichem, dessen Umfang man nicht
+kennt, ist keine.
+
+| Option | Standard | Bedeutung |
+|---|---|---|
+| `--ja` | aus | Ohne Rückfrage löschen. Nur für Skripte. |
+
+**Was es nicht tut:** die Daten auf diesem Gerät anfassen. Das sind zwei Entscheidungen –
+»nicht mehr abgleichen« und »hier alles weg«. Für das Zweite gibt es
+`lotse zuruecksetzen`. Wer beides will, tut beides.
+
+Der Dienst verlangt dafür das Master-Passwort (genauer: den daraus abgeleiteten
+`auth_key`), nicht nur eine Sitzung – ein gestohlenes Token darf kein Konto ausradieren.
+Den Wiederherstellungscode verlangt er **nicht**: wer nicht mehr hineinkommt, hat trotzdem
+das Recht, seine Daten loszuwerden.
+
+```
+$ lotse sync konto-loeschen
+Beim Dienst liegen 412 Umschläge und 0 Anhänge.
+Löschen ist unwiderruflich. Die Daten auf diesem Gerät bleiben.
+Zum Löschen »LÖSCHEN« eingeben: LÖSCHEN
+Konto gelöscht: 412 Umschläge, 0 Anhänge.
+Dieses Gerät gleicht nicht mehr ab. Die lokalen Daten sind unberührt.
+```
 
 ---
 
