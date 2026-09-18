@@ -34,13 +34,66 @@ etwas hinzufügt, fügt es an beiden Stellen hinzu.
 
 `lotse-core` baut mit dem Feature `native` (Standard) alles mit Dateisystem und Netz.
 **Ohne** das Feature bleibt der Kern WebAssembly-tauglich – Modell, Krypto und
-Sync-Umschläge. Das ist die Vorbereitung für einen Browser-Client.
+Sync-Umschläge.
 
 Deshalb steht in der Prüfliste:
 
 ```bash
 cargo check -p lotse-core --no-default-features --target wasm32-unknown-unknown
 ```
+
+### `crates/lotse-wasm`
+
+Die Anbindung an den Browser. Sie enthält **keine Logik**: jede Funktion ist ein Adapter
+von JS-Werten auf einen Aufruf im Kern und zurück. Schlüssel sind undurchsichtige Griffe
+(`Passwortschluessel`, `Kontoschluessel`) ohne Auslesefunktion – einzige Ausnahme ist der
+`auth_key`, der per Konstruktion zum Dienst geht.
+
+```bash
+scripts/wasm-bauen.sh                          # braucht wasm-bindgen in der Fassung aus Cargo.lock
+cd apps/web && node scripts/wasm-browsertest.mjs   # derselbe Vektor, echter Browser
+cd apps/web && node scripts/wasm-mengentest.mjs 500000   # was ein Browser aushält
+```
+
+Das Ergebnis landet in `apps/web/src/lib/wasm/` und ist Bauergebnis, nicht Quelltext.
+Der Browsertest startet einen kleinen http-Server aus der Node-Standardbibliothek und ein
+Chromium im Kopflosmodus – **kein** Playwright, damit kein Browsertreiber als
+Abhängigkeit mitkommt. Pfad notfalls über `LOTSE_BROWSER` setzen.
+
+### Der Mengentest
+
+`apps/web/scripts/wasm-mengentest.mjs` erzeugt sich seinen Bestand selbst – dieselbe
+Versiegelung, beliebig viele Notizen – und misst Versiegeln, Öffnen, Umschlaggröße und
+Speicherverbrauch. Kein echter Bestand, also wiederholbar und nach oben skalierbar; die
+Zahlen tragen die Entscheidungen in `docs/WEB_CLIENT.md` Abschnitt 4a.
+
+In CI läuft er mit 2 000 Sätzen, damit der Weg nicht verrottet und der Umschlag-Aufschlag
+nicht unbemerkt wegläuft. Die großen Läufe sind Handarbeit. `LOTSE_HEAP_MB` engt das
+Speicherbudget ein – mit der Einschränkung, dass V8 sich nicht zuverlässig daran hält.
+
+Beide Browserläufe teilen `scripts/browserlauf.mjs`: http-Server aus der
+Node-Standardbibliothek, Chromium im Kopflosmodus, Ergebnis per POST.
+
+Er hat sich bezahlt: dabei kam heraus, dass `suche_ersetzen` den alten Suchindex-Eintrag
+über `kind` und `ref_id` löschte. Beide Spalten sind in FTS5 `UNINDEXED` – es gibt keinen
+Index darauf, also lief SQLite bei **jeder** geschriebenen Notiz die ganze Suchtabelle ab.
+Gemessen 307 µs je Satz bei 2 000 Einträgen und 5 308 µs bei 16 000, ohne das Löschen
+konstant 4 µs. Behoben in Schema-Migration 2 (Abbildung `(kind, ref_id) → rowid`).
+
+Zwei Dinge daran sind zum Merken: im Abfrageplan steht bei FTS5 **immer** »SCAN«, auch beim
+direkten Zugriff – der Unterschied steckt hinter `INDEX 0:` (leer = Durchlauf, `=` = rowid).
+Und der Wächter dafür (`store::tests::suchindex_loescht_ueber_die_rowid_ohne_durchlauf`)
+schreibt mit, *welches* SQL der Store wirklich ausführt, statt einen Abfrageplan zu prüfen,
+den der Test selbst formuliert. Die erste Fassung tat Letzteres und blieb grün, als der
+Fehler zur Gegenprobe wieder eingebaut wurde.
+
+### Die Testvektoren
+
+`tests/vektoren/kdf.json` hält die Schlüsselableitung mit festen Werten fest, gelesen von
+zwei Seiten: `crates/lotse-core/tests/kdf_vektoren.rs` und dem Browsertest. Ein Rundlauf
+allein würde nur beweisen, dass der Code mit sich selbst übereinstimmt – er bliebe auch
+nach einer versehentlichen Änderung der Schlüsselhierarchie grün, und dann wäre jedes
+bestehende Konto ausgesperrt.
 
 ## Bauen
 
@@ -74,6 +127,9 @@ cargo deny --manifest-path apps/desktop/src-tauri/Cargo.toml check
 cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 scripts/sync-e2e.sh
 cargo check -p lotse-core --no-default-features --target wasm32-unknown-unknown
+cargo clippy -p lotse-wasm --target wasm32-unknown-unknown -- -D warnings
+scripts/wasm-bauen.sh && (cd apps/web && node scripts/wasm-browsertest.mjs)
+(cd apps/web && node scripts/wasm-mengentest.mjs 2000)
 (cd apps/web && npm run check && npm test && npm run build)
 (cd services/sync-worker && npm run typecheck && npm test)
 ```
